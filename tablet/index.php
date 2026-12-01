@@ -150,6 +150,57 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
         </div>
     </div>
 
+    <!-- Personalização do item antes de adicioná-lo ao pedido -->
+    <div class="modal fade" id="modalSelecionarItem" tabindex="-1" aria-labelledby="modalSelecionarItemTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="formSelecionarItem">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title fs-5 fw-bold" id="modalSelecionarItemTitulo">Personalizar item</h2>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="tb-item-selecionado">
+                        <div class="tb-item-selecionado-foto" id="fotoSelecionarItem"><i class="bi bi-egg-fried"></i></div>
+                        <img class="tb-item-selecionado-foto d-none" id="imagemSelecionarItem" alt="">
+                        <div>
+                            <h3 class="h5 fw-bold mb-1" id="nomeSelecionarItem"></h3>
+                            <p class="small text-muted mb-2" id="descricaoSelecionarItem"></p>
+                            <strong class="text-primary" id="precoSelecionarItem"></strong>
+                        </div>
+                    </div>
+                    <div class="tb-seletor-quantidade my-3">
+                        <span class="fw-semibold">Quantidade</span>
+                        <div class="tb-controle-quantidade">
+                            <button type="button" id="btnQuantidadeMenos" aria-label="Diminuir quantidade"><i class="bi bi-dash-lg"></i></button>
+                            <span id="quantidadeSelecionarItem" aria-live="polite">1</span>
+                            <button type="button" id="btnQuantidadeMais" aria-label="Aumentar quantidade"><i class="bi bi-plus-lg"></i></button>
+                        </div>
+                    </div>
+                    <div class="form-label fw-semibold">Atalhos rápidos</div>
+                    <div class="tb-observacao-atalhos mb-3">
+                        <button type="button" class="btn btn-outline-secondary" data-observacao="Sem cebola" aria-pressed="false">+ Sem cebola</button>
+                        <button type="button" class="btn btn-outline-secondary" data-observacao="Sem picles" aria-pressed="false">+ Sem picles</button>
+                        <button type="button" class="btn btn-outline-secondary" data-observacao="Sem tomate" aria-pressed="false">+ Sem tomate</button>
+                        <button type="button" class="btn btn-outline-secondary" data-observacao="Sem maionese" aria-pressed="false">+ Sem maionese</button>
+                        <button type="button" class="btn btn-outline-secondary" data-observacao="Sem molho" aria-pressed="false">+ Sem molho</button>
+                    </div>
+                    <label class="form-label fw-semibold" for="observacaoItem">Observação (opcional)</label>
+                    <textarea class="form-control" id="observacaoItem" rows="3" maxlength="255" placeholder="Ex: Sem cebola, sem picles, ponto da carne, tirar algum ingrediente..."></textarea>
+                    <div class="form-text text-end"><span id="contadorObservacao">0</span>/255</div>
+                </div>
+                <div class="modal-footer">
+                    <strong id="subtotalSelecionarItem">Subtotal: R$ 0,00</strong>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-lg" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary btn-lg">Adicionar ao Pedido</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="tb-toast" id="toast" role="status"></div>
 
     <div class="tb-girar">

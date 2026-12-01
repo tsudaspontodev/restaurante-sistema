@@ -606,18 +606,22 @@ unset($_SESSION['flash_sucesso'], $_SESSION['flash_erro']);
             align-items: center;
             justify-content: center;
             padding: 16px;
-            z-index: 50;
+            z-index: 1055;
         }
 
         .modal-backdrop.open {
             display: flex;
         }
 
-        .modal {
+        .modal-backdrop .modal {
+            display: block;
+            position: relative;
             background: var(--surface);
             border-radius: var(--radius);
             width: 100%;
             max-width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
             padding: 22px;
             box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
         }

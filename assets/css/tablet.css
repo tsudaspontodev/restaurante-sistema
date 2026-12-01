@@ -154,6 +154,7 @@ body.tablet {
     color: rgba(255, 255, 255, .62);
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
     margin-top: 2px;
@@ -476,6 +477,7 @@ body.tablet {
     color: var(--tb-suave);
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
     margin-bottom: 16px;
@@ -607,6 +609,108 @@ body.tablet {
     align-items: center;
     gap: 10px;
     font-weight: 700;
+}
+
+.tb-observacao-atalhos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tb-observacao-atalhos .btn {
+    min-height: 48px;
+    touch-action: manipulation;
+}
+
+.tb-observacao-atalhos .btn.active {
+    border-color: var(--tb-laranja);
+    background: #fff0e8;
+    color: #a63c08;
+}
+
+.tb-item-selecionado {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+}
+
+.tb-item-selecionado-foto {
+    width: 112px;
+    height: 112px;
+    border-radius: 16px;
+    background: #f6ece3;
+    color: var(--tb-laranja);
+    display: grid;
+    place-items: center;
+    object-fit: cover;
+    font-size: 2.5rem;
+}
+
+.tb-seletor-quantidade {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid #eee4dc;
+    border-bottom: 1px solid #eee4dc;
+}
+
+.tb-controle-quantidade {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.tb-controle-quantidade button {
+    width: 52px;
+    height: 52px;
+    border: 0;
+    border-radius: 14px;
+    background: #f6ece3;
+    color: var(--tb-vermelho);
+    font-size: 1.35rem;
+    touch-action: manipulation;
+}
+
+.tb-controle-quantidade button:disabled {
+    opacity: .45;
+}
+
+.tb-observacao-carrinho,
+.tb-observacao-comanda {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: #fff0e8;
+    color: #a63c08;
+    font-size: .82rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+#modalSelecionarItem .modal-content {
+    border: 0;
+    border-radius: 20px;
+}
+
+#modalSelecionarItem .modal-body {
+    max-height: 65vh;
+    overflow-y: auto;
+}
+
+#modalSelecionarItem .modal-footer {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+#modalSelecionarItem .modal-footer > strong {
+    color: var(--tb-vermelho);
+    font-size: 1.05rem;
 }
 
 .tb-qtd button {

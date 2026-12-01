@@ -240,7 +240,7 @@ async function carregarDadosMesa(idMesa) {
             ? '<div class="alert alert-warning fw-bold"><i class="bi bi-bell-fill me-2"></i>Cliente solicitou o fechamento da conta pelo tablet.</div>' : '';
         const linhas = data.itens.map(item => `<tr>
             <td>${escapeHtml(item.hora_pedido)}</td><td>${Number(item.quantidade)}</td>
-            <td>${escapeHtml(item.produto_nome)}${item.observacao ? `<div class="small text-danger">Obs: ${escapeHtml(item.observacao)}</div>` : ''}</td>
+            <td>${escapeHtml(item.produto_nome)}${item.observacao ? `<div class="mt-1"><span class="badge text-bg-danger"><i class="bi bi-exclamation-circle-fill me-1"></i>Obs: ${escapeHtml(item.observacao)}</span></div>` : ''}</td>
             <td><span class="badge ${item.status_item === 'na_cozinha' ? 'bg-warning text-dark' : 'bg-success'}">${item.status_item === 'na_cozinha' ? 'Na Cozinha/Bar' : 'Entregue'}</span></td>
             <td class="text-end">R$ ${Number(item.subtotal).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
             <td>${item.status_item === 'na_cozinha' ? `<button class="btn btn-sm btn-success" onclick="marcarEntregue(${Number(item.id)})"><i class="bi bi-check-lg"></i> Entregue</button>` : '<i class="bi bi-check2-all text-success"></i>'}</td>

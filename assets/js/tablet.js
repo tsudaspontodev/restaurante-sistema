@@ -18,7 +18,9 @@ const iconeDe = texto => (ICONES.find(([re]) => re.test(texto)) || [null, 'bi-st
 
 const estado = {
     secao: DESTAQUES,
-    carrinho: JSON.parse(sessionStorage.getItem(CHAVE_CARRINHO) || '[]'),
+    carrinho: JSON.parse(sessionStorage.getItem(CHAVE_CARRINHO) || '[]').map(i => ({
+        id: Number(i.id), quantidade: Number(i.quantidade), observacao: String(i.observacao || '').trim().slice(0, 255)
+    })),
     carrossel: null,
     timerCarrossel: null,
     pausaCarrosselAte: 0,
@@ -27,6 +29,9 @@ const estado = {
 };
 
 const elementoCarrossel = document.getElementById('carrosselDestaques');
+const modalSelecionarItem = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalSelecionarItem'));
+let produtoEmPersonalizacao = null;
+let quantidadeEmPersonalizacao = 1;
 
 function pararCarrossel() {
     clearTimeout(estado.timerCarrossel);
@@ -136,7 +141,7 @@ function renderizarProdutos() {
             : `<div class="tb-card-semfoto"><i class="bi ${iconeDe(cat ? cat.nome : p.nome)}"></i></div>`;
         const selo = maisVendidos.includes(Number(p.id))
             ? '<span class="tb-selo"><i class="bi bi-fire"></i> Mais pedido</span>' : '';
-        const noCarrinho = estado.carrinho.find(i => i.id === Number(p.id));
+        const qtdCarrinho = estado.carrinho.filter(i => i.id === Number(p.id)).reduce((s, i) => s + i.quantidade, 0);
 
         return `
             <article class="tb-card">
@@ -147,7 +152,7 @@ function renderizarProdutos() {
                     <div class="tb-card-rodape">
                         <span class="tb-preco">${moeda(p.preco)}</span>
                         <button type="button" class="tb-add" data-id="${Number(p.id)}" aria-label="Adicionar ${escapeHtml(p.nome)}" ${!podePedir() ? 'disabled' : ''}>
-                            ${noCarrinho ? `<span class="tb-add-qtd">${noCarrinho.quantidade}</span>` : ''}
+                            ${qtdCarrinho ? `<span class="tb-add-qtd">${qtdCarrinho}</span>` : ''}
                             <i class="bi bi-plus-lg"></i>
                         </button>
                     </div>
@@ -176,7 +181,7 @@ function renderizarCarrossel(lista) {
             ? `<img src="${escapeHtml(p.imagem_url)}" alt="${escapeHtml(p.nome)}" ${indice === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>`
             : `<div class="tb-card-semfoto"><i class="bi ${iconeDe(cat ? cat.nome : p.nome)}"></i></div>`;
         const maisPedido = Number(p.vendidos) > 0;
-        const noCarrinho = estado.carrinho.find(i => i.id === Number(p.id));
+        const qtdCarrinho = estado.carrinho.filter(i => i.id === Number(p.id)).reduce((s, i) => s + i.quantidade, 0);
         return `
             <div class="carousel-item ${indice === 0 ? 'active' : ''}">
                 <article class="tb-destaque-slide">
@@ -188,7 +193,7 @@ function renderizarCarrossel(lista) {
                         <div class="tb-destaque-rodape">
                             <span class="tb-destaque-preco">${moeda(p.preco)}</span>
                             <button type="button" class="tb-add-destaque" data-id="${Number(p.id)}" aria-label="Adicionar ${escapeHtml(p.nome)} ao pedido" ${!podePedir() ? 'disabled' : ''}>
-                                Adicionar ao Pedido + ${noCarrinho ? `<span class="tb-add-qtd">${noCarrinho.quantidade}</span>` : ''}
+                                Adicionar ao Pedido + ${qtdCarrinho ? `<span class="tb-add-qtd">${qtdCarrinho}</span>` : ''}
                             </button>
                         </div>
                     </div>
@@ -218,21 +223,35 @@ document.querySelector('.tb-main').addEventListener('click', e => {
     if (!podePedir()) return mostrarToast('Esta mesa não está aceitando novos pedidos.');
     const produto = TB_PRODUTOS.find(p => Number(p.id) === Number(botao.dataset.id));
     if (!produto) return;
-    alterarQuantidade(Number(produto.id), 1);
-    botao.classList.remove('tb-add-pulso');
-    void botao.offsetWidth;
-    botao.classList.add('tb-add-pulso');
-    mostrarToast(`${produto.nome} adicionado ao pedido`);
+    produtoEmPersonalizacao = produto;
+    quantidadeEmPersonalizacao = 1;
+    const imagem = document.getElementById('imagemSelecionarItem');
+    const foto = document.getElementById('fotoSelecionarItem');
+    document.getElementById('nomeSelecionarItem').textContent = produto.nome;
+    document.getElementById('descricaoSelecionarItem').textContent = produto.descricao || 'Preparado na hora com ingredientes selecionados.';
+    document.getElementById('precoSelecionarItem').textContent = `${moeda(produto.preco)} por unidade`;
+    imagem.alt = produto.nome;
+    if (temFoto(produto.imagem_url)) {
+        imagem.src = produto.imagem_url;
+        imagem.classList.remove('d-none');
+        foto.classList.add('d-none');
+    } else {
+        imagem.removeAttribute('src');
+        imagem.classList.add('d-none');
+        foto.classList.remove('d-none');
+    }
+    document.getElementById('observacaoItem').value = '';
+    atualizarQuantidadePersonalizacao();
+    atualizarContadorObservacao();
+    modalSelecionarItem.show();
 });
 
 // ---------- Pedido (carrinho) ----------
-function alterarQuantidade(id, delta) {
-    const item = estado.carrinho.find(i => i.id === id);
+function alterarQuantidade(indice, delta) {
+    const item = estado.carrinho[indice];
     if (item) {
         item.quantidade = Math.min(50, item.quantidade + delta);
-        if (item.quantidade <= 0) estado.carrinho = estado.carrinho.filter(i => i.id !== id);
-    } else if (delta > 0) {
-        estado.carrinho.push({ id, quantidade: 1 });
+        if (item.quantidade <= 0) estado.carrinho.splice(indice, 1);
     }
     sessionStorage.setItem(CHAVE_CARRINHO, JSON.stringify(estado.carrinho));
     renderizarCarrinho();
@@ -256,19 +275,75 @@ function renderizarCarrinho() {
 
     document.getElementById('painelItens').innerHTML = itens.length === 0
         ? '<p class="text-muted text-center mt-4">Seu pedido está vazio.</p>'
-        : itens.map(i => `
+        : itens.map((i, indice) => `
             <div class="tb-painel-item">
                 <div class="flex-grow-1">
                     <div class="fw-semibold">${escapeHtml(i.produto.nome)}</div>
+                    ${i.observacao ? `<div class="tb-observacao-carrinho"><i class="bi bi-chat-left-text-fill me-1"></i>${escapeHtml(i.observacao)}</div>` : ''}
                     <div class="text-muted small">${moeda(i.produto.preco)} cada</div>
                 </div>
                 <div class="tb-qtd">
-                    <button type="button" data-id="${i.id}" data-delta="-1" aria-label="Diminuir"><i class="bi bi-dash-lg"></i></button>
+                    <button type="button" data-indice="${indice}" data-delta="-1" aria-label="Diminuir"><i class="bi bi-dash-lg"></i></button>
                     <span>${i.quantidade}</span>
-                    <button type="button" data-id="${i.id}" data-delta="1" aria-label="Aumentar"><i class="bi bi-plus-lg"></i></button>
+                    <button type="button" data-indice="${indice}" data-delta="1" aria-label="Aumentar"><i class="bi bi-plus-lg"></i></button>
                 </div>
             </div>`).join('');
 }
+
+function atualizarContadorObservacao() {
+    const observacao = document.getElementById('observacaoItem');
+    document.getElementById('contadorObservacao').textContent = observacao.value.length;
+    const partes = observacao.value.split(',').map(texto => texto.trim().toLocaleLowerCase('pt-BR')).filter(Boolean);
+    document.querySelectorAll('[data-observacao]').forEach(botao => {
+        const ativo = partes.includes(botao.dataset.observacao.toLocaleLowerCase('pt-BR'));
+        botao.classList.toggle('active', ativo);
+        botao.setAttribute('aria-pressed', String(ativo));
+    });
+}
+
+function atualizarQuantidadePersonalizacao() {
+    document.getElementById('quantidadeSelecionarItem').textContent = quantidadeEmPersonalizacao;
+    document.getElementById('subtotalSelecionarItem').textContent = `Subtotal: ${moeda(Number(produtoEmPersonalizacao?.preco || 0) * quantidadeEmPersonalizacao)}`;
+    document.getElementById('btnQuantidadeMenos').disabled = quantidadeEmPersonalizacao <= 1;
+    document.getElementById('btnQuantidadeMais').disabled = quantidadeEmPersonalizacao >= 50;
+}
+
+document.getElementById('btnQuantidadeMenos').addEventListener('click', () => {
+    quantidadeEmPersonalizacao = Math.max(1, quantidadeEmPersonalizacao - 1);
+    atualizarQuantidadePersonalizacao();
+});
+document.getElementById('btnQuantidadeMais').addEventListener('click', () => {
+    quantidadeEmPersonalizacao = Math.min(50, quantidadeEmPersonalizacao + 1);
+    atualizarQuantidadePersonalizacao();
+});
+
+document.getElementById('observacaoItem').addEventListener('input', atualizarContadorObservacao);
+document.querySelectorAll('[data-observacao]').forEach(botao => botao.addEventListener('click', () => {
+    const campo = document.getElementById('observacaoItem');
+    const atalho = botao.dataset.observacao;
+    const partes = campo.value.split(',').map(texto => texto.trim()).filter(Boolean);
+    const indice = partes.findIndex(texto => texto.toLocaleLowerCase('pt-BR') === atalho.toLocaleLowerCase('pt-BR'));
+    if (indice >= 0) partes.splice(indice, 1);
+    else partes.push(atalho);
+    campo.value = partes.join(', ').slice(0, 255);
+    atualizarContadorObservacao();
+}));
+
+document.getElementById('formSelecionarItem').addEventListener('submit', evento => {
+    evento.preventDefault();
+    const quantidade = quantidadeEmPersonalizacao;
+    if (!produtoEmPersonalizacao || quantidade < 1 || quantidade > 50) return;
+    const observacao = document.getElementById('observacaoItem').value.trim().slice(0, 255);
+    const existente = estado.carrinho.find(i => i.id === Number(produtoEmPersonalizacao.id) && i.observacao.trim() === observacao);
+    if (existente) existente.quantidade = Math.min(50, existente.quantidade + quantidade);
+    else estado.carrinho.push({ id: Number(produtoEmPersonalizacao.id), quantidade, observacao });
+    sessionStorage.setItem(CHAVE_CARRINHO, JSON.stringify(estado.carrinho));
+    renderizarCarrinho();
+    renderizarProdutos();
+    modalSelecionarItem.hide();
+    mostrarToast(`${produtoEmPersonalizacao.nome} adicionado ao pedido`);
+    produtoEmPersonalizacao = null;
+});
 
 function podePedir() { return Boolean(TB_MESA) && estado.statusMesa !== 'fechamento'; }
 
@@ -279,7 +354,7 @@ async function enviarPedido() {
     try {
         const resposta = await fetch('api/enviar_pedido.php', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mesa: TB_MESA, itens: estado.carrinho.map(i => ({ id_produto: i.id, quantidade: i.quantidade })) })
+            body: JSON.stringify({ mesa: TB_MESA, itens: estado.carrinho.map(i => ({ id_produto: i.id, quantidade: i.quantidade, observacao: i.observacao })) })
         });
         const dados = await resposta.json();
         if (!resposta.ok || !dados.sucesso) throw new Error(dados.erro || 'Não foi possível enviar o pedido.');
@@ -298,7 +373,7 @@ async function enviarPedido() {
 function renderizarItensComanda(itens, vazio) {
     if (!itens.length) return `<p class="text-muted small">${vazio}</p>`;
     return `<ul class="list-group mb-3">${itens.map(i => `
-      <li class="list-group-item px-0"><div class="d-flex justify-content-between gap-2"><div><strong>${Number(i.quantidade)}× ${escapeHtml(i.produto_nome)}</strong><div class="small text-muted">Pedido às ${escapeHtml(i.hora_pedido)}</div></div><div class="text-end"><span class="badge ${i.status_item === 'na_cozinha' ? 'text-bg-warning' : 'text-bg-success'}">${i.status_item === 'na_cozinha' ? 'Em preparo' : 'Entregue'}</span><div class="small fw-semibold mt-1">${moeda(i.subtotal)}</div></div></div></li>`).join('')}</ul>`;
+      <li class="list-group-item px-0"><div class="d-flex justify-content-between gap-2"><div><strong>${Number(i.quantidade)}× ${escapeHtml(i.produto_nome)}</strong>${i.observacao ? `<div class="tb-observacao-comanda"><i class="bi bi-exclamation-circle-fill me-1"></i>${escapeHtml(i.observacao)}</div>` : ''}<div class="small text-muted">Pedido às ${escapeHtml(i.hora_pedido)}</div></div><div class="text-end"><span class="badge ${i.status_item === 'na_cozinha' ? 'text-bg-warning' : 'text-bg-success'}">${i.status_item === 'na_cozinha' ? 'Em preparo' : 'Entregue'}</span><div class="small fw-semibold mt-1">${moeda(i.subtotal)}</div></div></div></li>`).join('')}</ul>`;
 }
 
 async function carregarComanda() {
@@ -344,7 +419,7 @@ document.getElementById('btnPedirConta')?.addEventListener('click', pedirConta);
 
 document.getElementById('painelItens').addEventListener('click', e => {
     const btn = e.target.closest('button[data-delta]');
-    if (btn) alterarQuantidade(Number(btn.dataset.id), Number(btn.dataset.delta));
+    if (btn) alterarQuantidade(Number(btn.dataset.indice), Number(btn.dataset.delta));
 });
 
 let timerToast;

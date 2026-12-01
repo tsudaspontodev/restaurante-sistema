@@ -13,7 +13,7 @@ try {
     $itens = [];
     $total = 0.0;
     if ($pedidoId) {
-        $stmt = $pdo->prepare("SELECT ip.id, ip.quantidade, ip.preco_unitario, ip.status_item,
+        $stmt = $pdo->prepare("SELECT ip.id, ip.quantidade, ip.preco_unitario, ip.observacao, ip.status_item,
             DATE_FORMAT(ip.timestamp_pedido, '%H:%i') AS hora_pedido,
             pr.nome AS produto_nome
             FROM itens_pedido ip JOIN produtos pr ON pr.id = ip.id_produto

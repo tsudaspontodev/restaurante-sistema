@@ -69,7 +69,7 @@ CREATE TABLE itens_pedido (
     id_produto INT NOT NULL,
     quantidade INT NOT NULL DEFAULT 1,
     preco_unitario DECIMAL(10,2) NOT NULL,
-    observacao TEXT NULL,
+    observacao VARCHAR(255) NULL DEFAULT NULL,
     status_item ENUM('na_cozinha', 'entregue') DEFAULT 'na_cozinha',
     timestamp_pedido DATETIME DEFAULT CURRENT_TIMESTAMP,
     timestamp_entrega DATETIME NULL,
