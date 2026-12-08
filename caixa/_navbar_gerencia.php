@@ -24,18 +24,13 @@ $mesasNav = $mesasNav ?? [];
                 <li class="nav-item">
                     <a class="nav-link <?= $paginaAtiva === 'dashboard' ? 'active fw-semibold' : '' ?>" <?= $paginaAtiva === 'dashboard' ? 'aria-current="page"' : '' ?> href="dashboard.php"><i class="bi bi-graph-up-arrow me-1"></i> Dashboard BI</a>
                 </li>
+                <li class="nav-item"><a class="nav-link" href="usuarios.php"><i class="bi bi-people me-1"></i> Usuários</a></li>
             </ul>
             <div class="d-flex flex-column flex-lg-row gap-2 align-items-stretch align-items-lg-center">
                 <a href="../totem/index.php" target="_blank" rel="noopener" class="btn btn-outline-light btn-sm">Abrir Totem</a>
-                <div class="dropdown">
-                    <button class="btn btn-outline-warning btn-sm dropdown-toggle w-100" type="button" data-bs-toggle="dropdown" aria-expanded="false">Simular Tablet (Mesa)</button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <?php foreach ($mesasNav as $mesaNav): ?>
-                            <li><a class="dropdown-item" href="../tablet/index.php?mesa=<?= (int)$mesaNav['numero'] ?>" target="_blank" rel="noopener">Mesa <?= str_pad((string)$mesaNav['numero'], 2, '0', STR_PAD_LEFT) ?></a></li>
-                        <?php endforeach; ?>
-                        <?php if (!$mesasNav): ?><li><span class="dropdown-item-text text-muted">Nenhuma mesa cadastrada</span></li><?php endif; ?>
-                    </ul>
-                </div>
+                <span class="text-white small"><?= htmlspecialchars((string)($_SESSION['usuario_nome'] ?? ''), ENT_QUOTES, 'UTF-8') ?> · Gerente</span>
+                <a href="../logout.php" class="btn btn-danger btn-sm">Sair</a>
+                <a href="../cardapio_tablet.php" target="_blank" rel="noopener" class="btn btn-outline-warning btn-sm">Abrir Tablet deste aparelho</a>
             </div>
         </div>
     </div>

@@ -2,13 +2,15 @@
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/tablet_device.php';
 
 try {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') throw new RuntimeException('Método não permitido.');
     $dados = json_decode(file_get_contents('php://input'), true);
-    $numeroMesa = filter_var($dados['mesa'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (!is_array($dados)) throw new RuntimeException('Dados do pedido inválidos.');
+    $mesaConfigurada = tabletMesaVinculada($pdo);
     $itens = $dados['itens'] ?? null;
-    if (!$numeroMesa) throw new RuntimeException('Mesa inválida.');
+    if (!$mesaConfigurada) throw new RuntimeException('Este tablet ainda não está vinculado a uma mesa.');
     if (!is_array($itens) || !$itens || count($itens) > 50) throw new RuntimeException('O pedido está vazio ou contém itens demais.');
 
     $validos = [];
@@ -30,8 +32,8 @@ try {
     }
 
     $pdo->beginTransaction();
-    $stmtMesa = $pdo->prepare('SELECT id, status FROM mesas WHERE numero = ? FOR UPDATE');
-    $stmtMesa->execute([$numeroMesa]);
+    $stmtMesa = $pdo->prepare('SELECT id, numero, status FROM mesas WHERE id = ? AND ativa=1 FOR UPDATE');
+    $stmtMesa->execute([$mesaConfigurada['id']]);
     $mesa = $stmtMesa->fetch();
     if (!$mesa) throw new RuntimeException('Mesa não encontrada.');
     if ($mesa['status'] === 'fechamento') throw new RuntimeException('Esta mesa já solicitou o fechamento da conta.');

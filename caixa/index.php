@@ -1,6 +1,7 @@
 <?php
 // caixa/index.php
-require_once '../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+exigirPermissao(['gerente', 'caixa', 'atendente']);
 
 // Consulta todas as mesas + contagem de itens aguardando na cozinha + tempo máximo de espera
 $sqlMesas = "
@@ -14,6 +15,7 @@ $sqlMesas = "
         (SELECT COALESCE(SUM(ip.quantidade * ip.preco_unitario), 0) FROM itens_pedido ip WHERE ip.id_pedido = p.id) AS valor_parcial
     FROM mesas m
     LEFT JOIN pedidos p ON p.id_mesa = m.id AND p.status_conta = 'aberta'
+    WHERE m.ativa = 1
     ORDER BY m.numero ASC
 ";
 $mesas = $pdo->query($sqlMesas)->fetchAll();
@@ -45,30 +47,19 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
                     <li class="nav-item">
                         <a class="nav-link active fw-semibold" href="index.php"><i class="bi bi-grid-3x3-gap me-1"></i> Mapa de Mesas</a>
                     </li>
-                    <li class="nav-item">
+                    <?php if ($_SESSION['usuario_funcao'] === 'gerente'): ?><li class="nav-item">
                         <a class="nav-link" href="produtos.php"><i class="bi bi-box-seam me-1"></i> Produtos & Cardápio</a>
-                    </li>
-                    <li class="nav-item"><a class="nav-link" href="clientes.php"><i class="bi bi-person-lines-fill me-1"></i> Clientes / Delivery</a></li>
+                    </li><li class="nav-item"><a class="nav-link" href="clientes.php"><i class="bi bi-person-lines-fill me-1"></i> Clientes / Delivery</a></li><li class="nav-item"><a class="nav-link" href="usuarios.php"><i class="bi bi-people me-1"></i> Usuários</a></li>
                     <li class="nav-item">
                         <a class="nav-link" href="dashboard.php"><i class="bi bi-graph-up-arrow me-1"></i> Dashboard BI</a>
                     </li>
+                    <?php endif; ?>
                 </ul>
                 <div class="d-flex gap-2 align-items-center">
-                    <button class="btn btn-warning btn-sm fw-semibold" type="button" onclick="abrirNovoDelivery()"><i class="bi bi-bicycle me-1"></i>+ Novo Pedido Delivery</button>
+                    <?php if (in_array($_SESSION['usuario_funcao'], ['gerente', 'atendente'], true)): ?><button class="btn btn-warning btn-sm fw-semibold" type="button" onclick="abrirNovoDelivery()"><i class="bi bi-bicycle me-1"></i>+ Novo Pedido Delivery</button><?php endif; ?>
                     <a href="../totem/index.php" target="_blank" class="btn btn-outline-light btn-sm">Abrir Totem</a>
-                    <div class="dropdown">
-                        <button class="btn btn-outline-warning btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Simular Tablet (Mesa)</button>
-                        <ul class="dropdown-menu dropdown-menu-end" id="seletorMesasTablet">
-                            <?php foreach ($mesas as $mesa):
-                                $statusTablet = ['livre' => 'Livre', 'ocupada' => 'Ocupada', 'fechamento' => 'Fechamento'][$mesa['status']] ?? $mesa['status'];
-                                $corTablet = ['livre' => 'text-success', 'ocupada' => 'text-danger', 'fechamento' => 'text-warning-emphasis'][$mesa['status']] ?? 'text-secondary';
-                            ?>
-                                <li><a class="dropdown-item d-flex justify-content-between align-items-center" data-tablet-mesa="<?= (int)$mesa['id'] ?>" href="../tablet/index.php?mesa=<?= (int)$mesa['numero'] ?>" target="_blank" rel="noopener">
-                                    <span>Mesa <?= str_pad($mesa['numero'], 2, '0', STR_PAD_LEFT) ?></span><small class="<?= $corTablet ?> mesa-tablet-status"><?= htmlspecialchars($statusTablet, ENT_QUOTES, 'UTF-8') ?></small>
-                                </a></li>
-                            <?php endforeach; ?>
-                        </ul>
-                    </div>
+                    <span class="text-white small"><?= htmlspecialchars($_SESSION['usuario_nome'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars(ucfirst($_SESSION['usuario_funcao']), ENT_QUOTES, 'UTF-8') ?></span><a href="../logout.php" class="btn btn-outline-danger btn-sm">Sair</a>
+                    <a href="../cardapio_tablet.php" target="_blank" rel="noopener" class="btn btn-outline-warning btn-sm">Abrir Tablet deste aparelho</a>
                 </div>
             </div>
         </div>
@@ -101,13 +92,13 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
             </div>
         </div>
 
-        <div class="card shadow-sm mb-4">
+        <?php if ($_SESSION['usuario_funcao'] !== 'caixa'): ?><div class="card shadow-sm mb-4">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <h5 class="mb-0 fw-bold"><i class="bi bi-bicycle me-2 text-success"></i>Pedidos Delivery em Andamento <span class="badge bg-success ms-1" id="pedidosDeliveryQtd">0</span></h5>
                 <button class="btn btn-sm btn-outline-secondary" type="button" onclick="carregarPedidosDelivery()" aria-label="Atualizar pedidos delivery"><i class="bi bi-arrow-clockwise"></i></button>
             </div>
             <div class="card-body" id="pedidosDelivery"><div class="text-center py-2"><div class="spinner-border spinner-border-sm text-success"></div></div></div>
-        </div>
+        </div><?php endif; ?>
 
         <!-- Grid Responsivo de Mesas -->
         <div class="row g-3">
@@ -198,7 +189,7 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
         </div>
     </div>
 
-    <script>const CAIXA_PRODUTOS = <?= json_encode($produtosAtivos, $jsonFlags) ?>;</script>
+    <script>const CAIXA_PRODUTOS = <?= json_encode($produtosAtivos, $jsonFlags) ?>; const USUARIO_FUNCAO = <?= json_encode($_SESSION['usuario_funcao'], $jsonFlags) ?>;</script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="../assets/js/caixa.js"></script>
 </body>

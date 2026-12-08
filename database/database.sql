@@ -4,9 +4,21 @@ USE restaurante_db;
 -- 1. Tabela de Mesas
 CREATE TABLE mesas (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    numero INT NOT NULL UNIQUE,
-    status ENUM('livre', 'ocupada', 'fechamento') DEFAULT 'livre'
+    numero VARCHAR(20) NOT NULL UNIQUE,
+    status ENUM('livre', 'ocupada', 'fechamento') NOT NULL DEFAULT 'livre',
+    ativa TINYINT(1) NOT NULL DEFAULT 1
 );
+
+CREATE TABLE tablet_dispositivos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    token_hash CHAR(64) NOT NULL UNIQUE,
+    mesa_id INT NOT NULL,
+    expira_em DATETIME NOT NULL,
+    criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_tablet_dispositivo_mesa (mesa_id),
+    INDEX idx_tablet_dispositivo_expira (expira_em),
+    CONSTRAINT fk_tablet_dispositivo_mesa FOREIGN KEY (mesa_id) REFERENCES mesas(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Clientes e endereços usados nos pedidos de delivery.
 CREATE TABLE clientes (
@@ -92,8 +104,8 @@ CREATE TABLE feedbacks (
 -- ==========================================================
 
 INSERT INTO mesas (numero, status) VALUES 
-(1, 'livre'), (2, 'ocupada'), (3, 'livre'), (4, 'fechamento'),
-(5, 'ocupada'), (6, 'livre'), (7, 'livre'), (8, 'livre');
+('01', 'livre'), ('02', 'ocupada'), ('03', 'livre'), ('04', 'fechamento'),
+('05', 'ocupada'), ('06', 'livre'), ('07', 'livre'), ('08', 'livre');
 
 INSERT INTO categorias (nome, ordem) VALUES 
 ('Hambúrgueres Artesanais', 1),

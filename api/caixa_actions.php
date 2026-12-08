@@ -1,9 +1,17 @@
 <?php
 // api/caixa_actions.php
 header('Content-Type: application/json; charset=utf-8');
-require_once '../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+exigirPermissao(['gerente', 'caixa', 'atendente']);
 
 $acao = $_REQUEST['acao'] ?? '';
+if (in_array($acao, ['fechar_conta', 'confirmar_pagamento_totem', 'cancelar_pedido_totem'], true)) {
+    exigirPermissao(['gerente', 'caixa']);
+} elseif (in_array($acao, ['marcar_entregue', 'abrir_mesa'], true)) {
+    exigirPermissao(['gerente', 'atendente']);
+} elseif ($acao === 'pedidos_totem') {
+    exigirPermissao(['gerente', 'caixa', 'atendente']);
+}
 
 try {
     // 1. BUSCAR DETALHES DE UMA MESA (Itens na cozinha, itens consumidos e totais)
@@ -103,7 +111,7 @@ try {
         if (!$id_mesa) throw new Exception('ID da mesa inválido.');
 
         $pdo->beginTransaction();
-        $stmtMesa = $pdo->prepare("SELECT status FROM mesas WHERE id = ? FOR UPDATE");
+        $stmtMesa = $pdo->prepare("SELECT status FROM mesas WHERE id = ? AND ativa=1 FOR UPDATE");
         $stmtMesa->execute([$id_mesa]);
         $statusMesa = $stmtMesa->fetchColumn();
         if ($statusMesa === false) throw new Exception('Mesa não encontrada.');

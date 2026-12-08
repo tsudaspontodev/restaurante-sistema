@@ -182,7 +182,7 @@ async function carregarPedidosDelivery(){
     const box=document.getElementById('pedidosDelivery');if(!box)return;
     try{const res=await fetch('api_delivery.php',{cache:'no-store'}),data=await res.json();if(!data.sucesso)throw new Error(data.erro);document.getElementById('pedidosDeliveryQtd').textContent=data.pedidos.length;
         if(!data.pedidos.length){box.innerHTML='<p class="text-muted small mb-0">Nenhum pedido delivery em andamento.</p>';return}
-        box.innerHTML=`<div class="row g-3">${data.pedidos.map(p=>{const endereco=[p.logradouro,p.numero,p.complemento,p.bairro,p.cidade].filter(Boolean).join(', '),itens=p.itens.map(i=>`${Number(i.quantidade)}x ${escapeHtml(i.produto_nome)}`).join(' · '),despachado=p.status_delivery==='saiu_entrega';return `<div class="col-12 col-xl-6"><article class="card h-100 ${despachado?'border-primary':'border-warning'}"><div class="card-body"><div class="d-flex justify-content-between gap-2"><h6 class="fw-bold">Pedido #${Number(p.id)} · ${escapeHtml(p.cliente_nome)}</h6><span class="badge ${despachado?'bg-primary':'bg-warning text-dark'}">${despachado?'Saiu para entrega':'Em preparo'}</span></div><div class="small">${escapeHtml(p.telefone)}<br>${escapeHtml(endereco)}${p.ponto_referencia?`<br><span class="text-muted">Referência: ${escapeHtml(p.ponto_referencia)}</span>`:''}</div><div class="small border-top mt-2 pt-2">${itens}</div><div class="d-flex justify-content-between align-items-center mt-2"><div><span class="small text-muted">${escapeHtml(p.forma_pagamento)} · taxa ${Number(p.taxa_entrega).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</span><div class="fw-bold">Total ${escapeHtml(p.total_formatado)}</div></div><button type="button" class="btn btn-sm ${despachado?'btn-success':'btn-primary'}" data-delivery-id="${Number(p.id)}" data-delivery-status="${despachado?'entregue':'saiu_entrega'}">${despachado?'<i class="bi bi-check-circle me-1"></i>Confirmar Entrega e Receber':'<i class="bi bi-bicycle me-1"></i>Despachar / Saiu para Entrega'}</button></div></div></article></div>`}).join('')}</div>`;
+        box.innerHTML=`<div class="row g-3">${data.pedidos.map(p=>{const endereco=[p.logradouro,p.numero,p.complemento,p.bairro,p.cidade].filter(Boolean).join(', '),itens=p.itens.map(i=>`${Number(i.quantidade)}x ${escapeHtml(i.produto_nome)}`).join(' · '),despachado=p.status_delivery==='saiu_entrega',podeAtualizar=USUARIO_FUNCAO==='gerente'||(USUARIO_FUNCAO==='atendente'&&!despachado)||(USUARIO_FUNCAO==='caixa'&&despachado),rotulo=despachado?'Confirmar Entrega e Receber':'Despachar / Saiu para Entrega';return `<div class="col-12 col-xl-6"><article class="card h-100 ${despachado?'border-primary':'border-warning'}"><div class="card-body"><div class="d-flex justify-content-between gap-2"><h6 class="fw-bold">Pedido #${Number(p.id)} · ${escapeHtml(p.cliente_nome)}</h6><span class="badge ${despachado?'bg-primary':'bg-warning text-dark'}">${despachado?'Saiu para entrega':'Em preparo'}</span></div><div class="small">${escapeHtml(p.telefone)}<br>${escapeHtml(endereco)}${p.ponto_referencia?`<br><span class="text-muted">Referência: ${escapeHtml(p.ponto_referencia)}</span>`:''}</div><div class="small border-top mt-2 pt-2">${itens}</div><div class="d-flex justify-content-between align-items-center mt-2"><div><span class="small text-muted">${escapeHtml(p.forma_pagamento)} · taxa ${Number(p.taxa_entrega).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</span><div class="fw-bold">Total ${escapeHtml(p.total_formatado)}</div></div>${podeAtualizar?`<button type="button" class="btn btn-sm ${despachado?'btn-success':'btn-primary'}" data-delivery-id="${Number(p.id)}" data-delivery-status="${despachado?'entregue':'saiu_entrega'}">${despachado?'<i class="bi bi-check-circle me-1"></i>':'<i class="bi bi-bicycle me-1"></i>'}${rotulo}</button>`:''}</div></div></article></div>`}).join('')}</div>`;
         box.querySelectorAll('[data-delivery-id]').forEach(b=>b.addEventListener('click',()=>atualizarStatusDelivery(Number(b.dataset.deliveryId),b.dataset.deliveryStatus)));
     }catch(e){box.innerHTML=`<div class="alert alert-danger mb-0">Erro ao carregar deliveries: ${escapeHtml(e.message)}</div>`}
 }
@@ -192,6 +192,7 @@ async function atualizarStatusDelivery(id,status){
 }
 
 function formularioLancamento() {
+    if (USUARIO_FUNCAO === 'caixa') return '';
     const opcoes = CAIXA_PRODUTOS.map(p => `<option value="${Number(p.id)}">${escapeHtml(p.nome)} — ${Number(p.preco).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</option>`).join('');
     return `<form id="formLancarItem" class="card card-body bg-light mb-3" data-mesa-id="${Number(mesaAtualId)}">
         <label class="form-label fw-bold" for="produtoLancamento">Lançar Novo Produto na Mesa</label>
@@ -232,7 +233,7 @@ async function carregarDadosMesa(idMesa) {
         // Formulário disponível para mesa livre, ocupada ou em fechamento.
         if (data.mesa.status === 'livre') {
             corpo.innerHTML = `${formularioLancamento()}<div class="text-center py-4 text-muted"><i class="bi bi-check-circle text-success" style="font-size: 3rem;"></i><h5 class="mt-3">Esta mesa está livre.</h5><p class="mb-0">O primeiro lançamento abrirá a mesa automaticamente.</p></div>`;
-            rodape.innerHTML = `<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button><a class="btn btn-outline-warning" href="../tablet/index.php?mesa=${Number(data.mesa.numero)}" target="_blank" rel="noopener"><i class="bi bi-table me-1"></i>Abrir Tablet desta Mesa</a>`;
+            rodape.innerHTML = `<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button><a class="btn btn-outline-warning" href="../cardapio_tablet.php" target="_blank" rel="noopener"><i class="bi bi-table me-1"></i>Abrir Tablet deste aparelho</a>`;
             return;
         }
 
@@ -243,7 +244,7 @@ async function carregarDadosMesa(idMesa) {
             <td>${escapeHtml(item.produto_nome)}${item.observacao ? `<div class="mt-1"><span class="badge text-bg-danger"><i class="bi bi-exclamation-circle-fill me-1"></i>Obs: ${escapeHtml(item.observacao)}</span></div>` : ''}</td>
             <td><span class="badge ${item.status_item === 'na_cozinha' ? 'bg-warning text-dark' : 'bg-success'}">${item.status_item === 'na_cozinha' ? 'Na Cozinha/Bar' : 'Entregue'}</span></td>
             <td class="text-end">R$ ${Number(item.subtotal).toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
-            <td>${item.status_item === 'na_cozinha' ? `<button class="btn btn-sm btn-success" onclick="marcarEntregue(${Number(item.id)})"><i class="bi bi-check-lg"></i> Entregue</button>` : '<i class="bi bi-check2-all text-success"></i>'}</td>
+            <td>${item.status_item === 'na_cozinha' && USUARIO_FUNCAO !== 'caixa' ? `<button class="btn btn-sm btn-success" onclick="marcarEntregue(${Number(item.id)})"><i class="bi bi-check-lg"></i> Entregue</button>` : item.status_item === 'entregue' ? '<i class="bi bi-check2-all text-success"></i>' : '<span class="text-muted">Em preparo</span>'}</td>
         </tr>`).join('');
         corpo.innerHTML = `${formularioLancamento()}${banner}${data.itens.length ? `<div class="table-responsive"><table class="table table-sm table-striped align-middle"><thead><tr><th>Horário</th><th>Qtd.</th><th>Produto</th><th>Status</th><th class="text-end">Subtotal</th><th>Ação</th></tr></thead><tbody>${linhas}</tbody></table></div>` : '<p class="text-muted">Ainda não há lançamentos nesta mesa.</p>'}`;
 
@@ -252,8 +253,8 @@ async function carregarDadosMesa(idMesa) {
                 <div><div class="small text-muted">Total da Conta</div><strong class="fs-4">R$ ${data.total_formatado}</strong></div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
                 <button type="button" class="btn btn-outline-secondary" onclick="carregarDadosMesa(${idMesa})" aria-label="Atualizar lançamentos"><i class="bi bi-arrow-clockwise"></i></button>
-                <a class="btn btn-outline-warning" href="../tablet/index.php?mesa=${Number(data.mesa.numero)}" target="_blank" rel="noopener"><i class="bi bi-table me-1"></i>Abrir Tablet desta Mesa</a>
-                <select id="selectPagamento" class="form-select form-select-sm" style="width: auto;">
+                <a class="btn btn-outline-warning" href="../cardapio_tablet.php" target="_blank" rel="noopener"><i class="bi bi-table me-1"></i>Abrir Tablet deste aparelho</a>
+                ${USUARIO_FUNCAO === 'atendente' ? '' : `<select id="selectPagamento" class="form-select form-select-sm" style="width: auto;">
                     <option value="Dinheiro">Dinheiro</option>
                     <option value="Cartão Crédito">Cartão Crédito</option>
                     <option value="Cartão Débito">Cartão Débito</option>
@@ -261,7 +262,7 @@ async function carregarDadosMesa(idMesa) {
                 </select>
                 <button type="button" class="btn btn-primary fw-bold" onclick="fecharConta(${idMesa})">
                     <i class="bi bi-cash-coin me-1"></i> Receber e Liberar Mesa
-                </button>
+                </button>`}
                 </div>
             </div>
         `;
@@ -377,7 +378,7 @@ function htmlPedidoTotem(pedido) {
             ? `<div class="text-danger small fw-semibold"><i class="bi bi-exclamation-circle"></i> Obs: ${escapeHtml(item.observacao)}</div>`
             : '';
         let acao = '<span class="badge bg-secondary"><i class="bi bi-check2"></i> Entregue</span>';
-        if (item.status_item === 'na_cozinha') {
+        if (item.status_item === 'na_cozinha' && USUARIO_FUNCAO !== 'caixa') {
             acao = pendente
                 ? '<span class="badge bg-light text-muted border">Aguardando pagamento</span>'
                 : `<button class="btn btn-sm btn-success" onclick="marcarEntregue(${Number(item.id)})"><i class="bi bi-check-lg"></i> Entregue</button>`;
@@ -393,7 +394,7 @@ function htmlPedidoTotem(pedido) {
             </li>`;
     }).join('');
 
-    const rodape = pendente ? `
+    const rodape = pendente && USUARIO_FUNCAO !== 'atendente' ? `
         <div class="card-footer d-flex justify-content-between gap-2">
             <button class="btn btn-sm btn-outline-danger" onclick="cancelarPedidoTotem(${Number(pedido.id)})"><i class="bi bi-x-lg"></i> Cancelar</button>
             <button class="btn btn-sm btn-primary fw-bold" onclick="confirmarPagamentoTotem(${Number(pedido.id)}, '${escapeHtml(pedido.senha)}', '${escapeHtml(pedido.total_formatado)}')"><i class="bi bi-cash-coin"></i> Confirmar recebimento</button>
@@ -504,7 +505,9 @@ async function atualizarMapaMesas() {
 
 carregarPedidosTotem();
 setInterval(carregarPedidosTotem, 20000);
-carregarPedidosDelivery();
-setInterval(carregarPedidosDelivery, 15000);
+if (USUARIO_FUNCAO !== 'caixa') {
+    carregarPedidosDelivery();
+    setInterval(carregarPedidosDelivery, 15000);
+}
 atualizarMapaMesas();
 setInterval(atualizarMapaMesas, 3000);

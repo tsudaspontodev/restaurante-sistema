@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
-require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+exigirPermissao(['gerente', 'caixa', 'atendente']);
 
 try {
     $sql = "SELECT m.id, m.numero, m.status, p.id AS id_pedido,
@@ -13,6 +14,7 @@ try {
                 SELECT MAX(p2.id) FROM pedidos p2
                 WHERE p2.id_mesa = m.id AND p2.status_conta = 'aberta'
             )
+            WHERE m.ativa = 1
             ORDER BY m.numero ASC";
     $mesas = $pdo->query($sql)->fetchAll();
     echo json_encode(['sucesso' => true, 'mesas' => $mesas], JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);

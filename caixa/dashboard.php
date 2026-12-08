@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-session_start();
-
-// require_once __DIR__ . '/../config/db.php';
-require_once '../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+exigirPermissao(['gerente']);
 
 if (!isset($pdo) || !($pdo instanceof PDO)) {
     die('Conexão com o banco de dados ($pdo) não encontrada.');

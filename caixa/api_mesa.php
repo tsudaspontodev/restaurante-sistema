@@ -1,8 +1,11 @@
 <?php
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
-require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+exigirPermissao(['gerente', 'caixa', 'atendente']);
 try {
+    $acaoAtual = (string)($_GET['acao'] ?? '');
+    if (in_array($acaoAtual, ['iniciar_delivery', 'lancar_delivery', 'lancar_item'], true)) exigirPermissao(['gerente', 'atendente']);
     if (($_GET['acao'] ?? '') === 'iniciar_delivery') {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') throw new RuntimeException('Método não permitido.');
         $dados = json_decode(file_get_contents('php://input'), true);
@@ -39,7 +42,7 @@ try {
         if (!$idMesaPost || !$idProduto || !$quantidade) throw new RuntimeException('Mesa, produto ou quantidade inválidos.');
 
         $pdo->beginTransaction();
-        $stmtMesa = $pdo->prepare('SELECT id, status FROM mesas WHERE id = ? FOR UPDATE');
+        $stmtMesa = $pdo->prepare('SELECT id, status FROM mesas WHERE id = ? AND ativa=1 FOR UPDATE');
         $stmtMesa->execute([$idMesaPost]);
         $mesa = $stmtMesa->fetch();
         if (!$mesa) throw new RuntimeException('Mesa não encontrada.');
@@ -74,12 +77,12 @@ try {
         $mesas = $pdo->query("SELECT m.id,m.numero,m.status,
             COALESCE((SELECT SUM(ip.quantidade*ip.preco_unitario) FROM pedidos p JOIN itens_pedido ip ON ip.id_pedido=p.id WHERE p.id_mesa=m.id AND p.status_conta='aberta'),0) valor,
             (SELECT COUNT(*) FROM pedidos p JOIN itens_pedido ip ON ip.id_pedido=p.id WHERE p.id_mesa=m.id AND p.status_conta='aberta' AND ip.status_item='na_cozinha') qtd_cozinha
-            FROM mesas m ORDER BY m.numero")->fetchAll();
+            FROM mesas m WHERE m.ativa=1 ORDER BY m.numero")->fetchAll();
         echo json_encode(['sucesso'=>true,'mesas'=>$mesas], JSON_UNESCAPED_UNICODE); exit;
     }
     $idMesa = filter_input(INPUT_GET, 'id_mesa', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if (!$idMesa) throw new RuntimeException('ID da mesa inválido.');
-    $stmt = $pdo->prepare('SELECT id, numero, status FROM mesas WHERE id = ?');
+    $stmt = $pdo->prepare('SELECT id, numero, status FROM mesas WHERE id = ? AND ativa=1');
     $stmt->execute([$idMesa]); $mesa = $stmt->fetch();
     if (!$mesa) throw new RuntimeException('Mesa não encontrada.');
     $stmt = $pdo->prepare("SELECT id FROM pedidos WHERE id_mesa = ? AND status_conta = 'aberta' ORDER BY id DESC LIMIT 1");

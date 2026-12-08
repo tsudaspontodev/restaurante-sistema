@@ -33,10 +33,21 @@ O sistema integra operação de salão, autoatendimento, balcão, delivery e aco
 - Produtos e categorias: `caixa/produtos.php`.
 - Clientes: `caixa/clientes.php`.
 - Dashboard: `caixa/dashboard.php`.
-- Tablet: `tablet/index.php?mesa={numero}`.
+- Tablet: `cardapio_tablet.php` (o vínculo da mesa é feito no próprio aparelho).
 - Totem: `totem/index.php`.
 
-Não há autenticação/autorização de operador nas telas identificadas neste código. O Tablet sem mesa identificada mostra a tela, porém não permite pedir; uma mesa inexistente também não é carregada como válida.
+O acesso às telas operacionais agora exige login de operador. A autenticação fica em `login.php`/`logout.php`, as permissões são aplicadas por `includes/auth.php`, e `caixa/usuarios.php` mantém os usuários (exclusivo do gerente). Tablet e Totem continuam públicos para os clientes; seus endpoints não usam a sessão de operador.
+
+O Tablet de mesa usa vínculo persistido em `tablet_dispositivos`: funcionário gerente/atendente valida a credencial pelo gatilho de cinco toques na marca e escolhe uma mesa ativa. O servidor guarda apenas o hash de um token aleatório no banco e envia o token em cookie `HttpOnly`, `SameSite=Strict` por 30 dias. O vínculo também é sincronizado em `$_SESSION`; `localStorage` serve apenas como espelho visual. O envio, a comanda e o pedido de conta identificam a mesa pelo cookie validado, nunca pelo parâmetro `mesa` do navegador. O atalho `cardapio_tablet.php` direciona à tela existente `tablet/index.php`.
+
+### Usuários e permissões
+
+- Execute `database/migracao_usuarios.sql` depois de criar o banco. O usuário inicial é `gerente` com senha `TroqueEstaSenha@123`; altere-a no primeiro acesso em `caixa/usuarios.php`.
+- Senhas são gravadas com `password_hash`, login usa `password_verify`, o ID de sessão é renovado no login e as rotas verificam no banco se o operador segue ativo.
+- Gerente: acesso às páginas administrativas, pedidos, caixa, relatórios e usuários. Pode criar/editar usuários, trocar função e ativar/inativar; o sistema impede rebaixar/inativar o último gerente ativo.
+- Caixa: acesso à operação financeira do Caixa, incluindo recebimentos e pedidos do Totem. Não pode lançar/alterar pedidos, editar cadastro de clientes ou abrir áreas gerenciais.
+- Atendente: acesso às operações de pedido e preparo, incluindo pedidos de mesa, delivery e marcação de itens entregues. Não pode acessar relatórios, produtos, usuários ou confirmar recebimentos.
+- Como pedidos e caixa compartilham `caixa/index.php`, a tela é compartilhada, mas as ações de pedido e financeiras são autorizadas individualmente nos endpoints do servidor.
 
 ## 2. Banco de dados
 
@@ -65,6 +76,8 @@ O schema inicial está em `database/database.sql`. O modelo contém as seis tabe
 ### Scripts de banco
 
 - `database/database.sql`: cria banco, tabelas e dados iniciais demonstrativos.
+- `database/migracao_usuarios.sql`: cria a tabela `usuarios` e o gerente inicial (`gerente` / `TroqueEstaSenha@123`). Execute após criar o banco e troque a senha inicial após entrar.
+- `database/mesas.sql`: execute após `database/database.sql` em instalações existentes; migra `mesas.numero` para texto, adiciona `ativa`, cria os exemplos 01–10 e a tabela de vínculos de dispositivos. Também garante `pedidos.id_mesa`, a FK usada pelo schema atual.
 - `database/migracao_delivery.sql`: cria `clientes` e adiciona campos de delivery a `pedidos` em instalações antigas. O `ALTER TABLE` não é idempotente; executar somente se as colunas ainda não existirem.
 - `database/migracao_observacao_item.sql`: garante `itens_pedido.observacao` como `VARCHAR(255)` e pode ajustar o tipo de uma coluna existente.
 - `database/seed_historico.sql` e `database/seed_imagens.sql`: dados auxiliares para histórico/imagens de demonstração.
@@ -73,7 +86,7 @@ O schema inicial está em `database/database.sql`. O modelo contém as seis tabe
 
 ### Módulo 1 — Cardápio Digital do Tablet (`tablet/`)
 
-1. A URL recebe o **número** da mesa por `?mesa=X`; o servidor procura a mesa. Sem mesa válida, os controles de pedido ficam desabilitados. Em dispositivo touch na orientação retrato, `assets/css/tablet.css` cobre a interface com orientação para girar o aparelho.
+1. A mesa é recuperada do token de dispositivo persistido no servidor. Sem vínculo válido, o cliente vê a tela “Aparelho aguardando configuração da equipe”. Em dispositivo touch na orientação retrato, `assets/css/tablet.css` cobre a interface com orientação para girar o aparelho.
 2. A barra lateral apresenta categorias com miniatura selecionada entre produtos ativos, quantidade, nomes de produtos e preço mínimo. A consulta exclui categorias sem produtos ativos.
 3. “Destaques da Casa” monta um carrossel com até oito produtos, priorizando itens com imagem e volume de vendas; a troca automática é pausada temporariamente durante interação.
 4. Grid e carrossel abrem `#modalSelecionarItem`, que mostra foto, nome, descrição, preço, quantidade, subtotal, atalhos de observação e texto livre. Cada produto e observação distinta forma uma linha própria; quantidades com a mesma combinação podem ser agrupadas.
@@ -85,7 +98,7 @@ Arquivos: `tablet/index.php`, `assets/js/tablet.js`, `assets/css/tablet.css`, `t
 ### Módulo 2 — Frente de Caixa e controle operacional (`caixa/index.php`)
 
 - Mapa visual de mesas com status, valor da conta aberta, contagem de itens na cozinha e maior tempo de espera. `assets/js/caixa.js` atualiza o mapa a cada 3 segundos.
-- “Simular Tablet (Mesa)” abre o cardápio para cada mesa cadastrada.
+- “Abrir Tablet deste aparelho” abre o cardápio; a associação da mesa é feita no próprio aparelho por funcionário autorizado.
 - O modal da mesa exibe lançamentos em ordem cronológica, incluindo observação, status, horário, subtotal e controle para marcar entrega. Permite lançar produto ativo direto pelo Caixa; se a mesa estiver livre, abre pedido e ocupa a mesa.
 - Ao fechar conta, o total é recalculado no servidor com base nos itens, é gravada a forma de pagamento e a mesa volta a `livre`.
 - Bloco de pedidos do Totem é atualizado a cada 20 segundos; permite confirmar pagamento em dinheiro ou cancelar pedidos ainda não pagos e marcar itens entregues quando permitido.
@@ -161,9 +174,10 @@ Endpoints JSON usam `Content-Type: application/json` e, em geral, `sucesso` bool
 
 | Endpoint / método | Parâmetros | Resposta principal / efeito |
 |---|---|---|
-| `tablet/api/enviar_pedido.php` — `POST` | `{ mesa, itens: [{ id_produto, quantidade, observacao }] }` | `{ sucesso, id_pedido }`; grava pedido/itens e atualiza status da mesa. Observação opcional, até 255 caracteres. |
-| `tablet/api/comanda_mesa.php?mesa=N` — `GET` | Query `mesa` (número da mesa). | `{ sucesso, mesa, pedido_id, itens_cozinha, itens_entregues, total }`; itens incluem produto, quantidade, preço, observação, timestamps formatados, status e subtotal. |
-| `tablet/api/pedir_conta.php` — `POST` | `{ mesa }` (número). | `{ sucesso, status: 'fechamento' }`; muda status da mesa, se houver conta aberta. |
+| `api/configurar_mesa_tablet.php` — `POST` | JSON `{ acao:'listar_mesas'|'configurar'|'desvincular', login, senha, mesa_id? }`. | Valida gerente/atendente ativo; configura emite cookie de dispositivo por 30 dias, listar retorna mesas ativas e desvincular revoga o token. |
+| `tablet/api/enviar_pedido.php` — `POST` | `{ itens: [{ id_produto, quantidade, observacao }] }` | `{ sucesso, id_pedido }`; determina a mesa pelo token do dispositivo validado no servidor, grava pedido/itens e atualiza status. Observação opcional, até 255 caracteres. |
+| `tablet/api/comanda_mesa.php` — `GET` | Sem parâmetros de mesa; usa o vínculo validado do dispositivo. | `{ sucesso, mesa, pedido_id, itens_cozinha, itens_entregues, total }`; itens incluem produto, quantidade, preço, observação, horário, status e subtotal. |
+| `tablet/api/pedir_conta.php` — `POST` | `{}`; usa o vínculo validado do dispositivo. | `{ sucesso, status: 'fechamento' }`; muda status da mesa, se houver conta aberta. |
 | `caixa/api_status_mesas.php` — `GET` | Sem parâmetros. | `{ sucesso, mesas: [...] }`; cada mesa inclui IDs, status, pedido aberto, `qtd_cozinha`, `max_espera` e `valor_parcial`. |
 | `caixa/api_mesa.php?id_mesa=N` — `GET` | Query `id_mesa` (ID interno). | `{ sucesso, mesa, pedido_id, itens, itens_cozinha, itens_entregues, total, total_formatado }`. |
 | `caixa/api_mesa.php?acao=mapa` — `GET` | Query `acao=mapa`. | `{ sucesso, mesas }`; alternativa de mapa, com valor e quantidade na cozinha. |

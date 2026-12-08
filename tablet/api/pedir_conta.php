@@ -2,14 +2,14 @@
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/tablet_device.php';
 try {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') throw new RuntimeException('Método não permitido.');
-    $dados = json_decode(file_get_contents('php://input'), true);
-    $numero = filter_var($dados['mesa'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if (!$numero) throw new RuntimeException('Mesa inválida.');
+    $mesaConfigurada = tabletMesaVinculada($pdo);
+    if (!$mesaConfigurada) throw new RuntimeException('Este tablet ainda não está vinculado a uma mesa.');
     $pdo->beginTransaction();
-    $stmt = $pdo->prepare('SELECT id, status FROM mesas WHERE numero = ? FOR UPDATE');
-    $stmt->execute([$numero]); $mesa = $stmt->fetch();
+    $stmt = $pdo->prepare('SELECT id, status FROM mesas WHERE id = ? AND ativa=1 FOR UPDATE');
+    $stmt->execute([$mesaConfigurada['id']]); $mesa = $stmt->fetch();
     if (!$mesa) throw new RuntimeException('Mesa não encontrada.');
     if ($mesa['status'] === 'livre') throw new RuntimeException('A mesa não possui uma conta aberta.');
     $stmt = $pdo->prepare("SELECT id FROM pedidos WHERE id_mesa = ? AND status_conta = 'aberta' LIMIT 1 FOR UPDATE");

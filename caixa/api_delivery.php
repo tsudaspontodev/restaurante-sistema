@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
-require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/auth.php';
+exigirPermissao(['gerente', 'caixa', 'atendente']);
 
 function deliveryResponder(array $payload, int $status = 200): void
 {
@@ -12,6 +13,7 @@ function deliveryResponder(array $payload, int $status = 200): void
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        exigirPermissao(['gerente', 'atendente']);
         if (isset($_GET['busca_cliente'])) {
             $busca = trim((string) $_GET['busca_cliente']);
             $digitos = preg_replace('/\D+/', '', $busca) ?? '';
@@ -59,6 +61,7 @@ try {
         $id = filter_var($dados['id_pedido'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
         $status = (string)($dados['status_delivery'] ?? '');
         if (!$id || !in_array($status, ['saiu_entrega','entregue'], true)) deliveryResponder(['sucesso'=>false,'erro'=>'Pedido ou status inválido.'],400);
+        exigirPermissao($status === 'entregue' ? ['gerente', 'caixa'] : ['gerente', 'atendente']);
         $pdo->beginTransaction();
         $stmt = $pdo->prepare("SELECT id,status_delivery FROM pedidos WHERE id=? AND tipo_pedido='delivery' AND status_conta='aberta' FOR UPDATE");
         $stmt->execute([$id]); $pedido = $stmt->fetch();
@@ -75,6 +78,7 @@ try {
     }
 
     if (($dados['acao'] ?? '') !== 'criar_pedido') deliveryResponder(['sucesso'=>false,'erro'=>'Ação inválida.'],400);
+    exigirPermissao(['gerente', 'atendente']);
     $itens = $dados['itens'] ?? [];
     if (!is_array($itens) || count($itens) < 1) deliveryResponder(['sucesso'=>false,'erro'=>'Adicione ao menos um produto ao pedido.'],400);
     $taxa = filter_var($dados['taxa_entrega'] ?? 0, FILTER_VALIDATE_FLOAT);

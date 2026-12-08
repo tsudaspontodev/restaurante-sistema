@@ -2,12 +2,10 @@
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../includes/tablet_device.php';
 try {
-    $numero = filter_input(INPUT_GET, 'mesa', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if (!$numero) throw new RuntimeException('Mesa inválida.');
-    $stmt = $pdo->prepare('SELECT id, numero, status FROM mesas WHERE numero = ?');
-    $stmt->execute([$numero]); $mesa = $stmt->fetch();
-    if (!$mesa) throw new RuntimeException('Mesa não encontrada.');
+    $mesa = tabletMesaVinculada($pdo);
+    if (!$mesa) throw new RuntimeException('Este tablet ainda não está vinculado a uma mesa.');
     $stmt = $pdo->prepare("SELECT id FROM pedidos WHERE id_mesa = ? AND status_conta = 'aberta' ORDER BY id DESC LIMIT 1");
     $stmt->execute([$mesa['id']]); $pedidoId = $stmt->fetchColumn();
     $itens = [];
