@@ -38,7 +38,7 @@ O sistema integra operação de salão, autoatendimento, balcão, delivery e aco
 
 O acesso às telas operacionais agora exige login de operador. A autenticação fica em `login.php`/`logout.php`, as permissões são aplicadas por `includes/auth.php`, e `caixa/usuarios.php` mantém os usuários (exclusivo do gerente). Tablet e Totem continuam públicos para os clientes; seus endpoints não usam a sessão de operador.
 
-O Tablet de mesa usa vínculo persistido em `tablet_dispositivos`: funcionário gerente/atendente valida a credencial pelo gatilho de cinco toques na marca e escolhe uma mesa ativa. O servidor guarda apenas o hash de um token aleatório no banco e envia o token em cookie `HttpOnly`, `SameSite=Strict` por 30 dias. O vínculo também é sincronizado em `$_SESSION`; `localStorage` serve apenas como espelho visual. O envio, a comanda e o pedido de conta identificam a mesa pelo cookie validado, nunca pelo parâmetro `mesa` do navegador. O atalho `cardapio_tablet.php` direciona à tela existente `tablet/index.php`.
+O Tablet de mesa abre diretamente por `tablet/index.php?mesa=N`. A página valida o número na tabela `mesas` e permite escolher ou trocar a mesa sem credenciais. As APIs recebem o número e validam que a mesa está ativa; o envio do pedido e a solicitação de conta também sincronizam o status dentro de uma transação. O atalho `cardapio_tablet.php` direciona à tela existente `tablet/index.php`, onde o cliente escolhe a mesa.
 
 ### Usuários e permissões
 
@@ -174,10 +174,9 @@ Endpoints JSON usam `Content-Type: application/json` e, em geral, `sucesso` bool
 
 | Endpoint / método | Parâmetros | Resposta principal / efeito |
 |---|---|---|
-| `api/configurar_mesa_tablet.php` — `POST` | JSON `{ acao:'listar_mesas'|'configurar'|'desvincular', login, senha, mesa_id? }`. | Valida gerente/atendente ativo; configura emite cookie de dispositivo por 30 dias, listar retorna mesas ativas e desvincular revoga o token. |
-| `tablet/api/enviar_pedido.php` — `POST` | `{ itens: [{ id_produto, quantidade, observacao }] }` | `{ sucesso, id_pedido }`; determina a mesa pelo token do dispositivo validado no servidor, grava pedido/itens e atualiza status. Observação opcional, até 255 caracteres. |
-| `tablet/api/comanda_mesa.php` — `GET` | Sem parâmetros de mesa; usa o vínculo validado do dispositivo. | `{ sucesso, mesa, pedido_id, itens_cozinha, itens_entregues, total }`; itens incluem produto, quantidade, preço, observação, horário, status e subtotal. |
-| `tablet/api/pedir_conta.php` — `POST` | `{}`; usa o vínculo validado do dispositivo. | `{ sucesso, status: 'fechamento' }`; muda status da mesa, se houver conta aberta. |
+| `tablet/api/enviar_pedido.php` — `POST` | JSON `{ mesa, itens:[{id_produto, quantidade, observacao}] }`. | Valida mesa ativa e status; usa preço do banco e grava itens e total na mesma transação. |
+| `tablet/api/comanda_mesa.php` — `GET` | Query `mesa=N`. | Retorna os itens e totais da conta aberta da mesa ativa. |
+| `tablet/api/pedir_conta.php` — `POST` | JSON `{ mesa }`. | Valida mesa ativa e conta aberta e marca a mesa para fechamento dentro de transação. |
 | `caixa/api_status_mesas.php` — `GET` | Sem parâmetros. | `{ sucesso, mesas: [...] }`; cada mesa inclui IDs, status, pedido aberto, `qtd_cozinha`, `max_espera` e `valor_parcial`. |
 | `caixa/api_mesa.php?id_mesa=N` — `GET` | Query `id_mesa` (ID interno). | `{ sucesso, mesa, pedido_id, itens, itens_cozinha, itens_entregues, total, total_formatado }`. |
 | `caixa/api_mesa.php?acao=mapa` — `GET` | Query `acao=mapa`. | `{ sucesso, mesas }`; alternativa de mapa, com valor e quantidade na cozinha. |

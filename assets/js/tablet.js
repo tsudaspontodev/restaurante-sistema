@@ -353,8 +353,8 @@ async function enviarPedido() {
     botao.disabled = true;
     try {
         const resposta = await fetch('api/enviar_pedido.php', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-            body: JSON.stringify({ itens: estado.carrinho.map(i => ({ id_produto: i.id, quantidade: i.quantidade, observacao: i.observacao })) })
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mesa: TB_MESA, itens: estado.carrinho.map(i => ({ id_produto: i.id, quantidade: i.quantidade, observacao: i.observacao })) })
         });
         const dados = await resposta.json();
         if (!resposta.ok || !dados.sucesso) throw new Error(dados.erro || 'Não foi possível enviar o pedido.');
@@ -379,7 +379,7 @@ function renderizarItensComanda(itens, vazio) {
 async function carregarComanda() {
     if (!TB_MESA) return;
     try {
-        const resposta = await fetch('api/comanda_mesa.php', { cache: 'no-store', credentials: 'same-origin' });
+        const resposta = await fetch(`api/comanda_mesa.php?mesa=${encodeURIComponent(TB_MESA)}`, { cache: 'no-store' });
         const dados = await resposta.json();
         if (!resposta.ok || !dados.sucesso) throw new Error(dados.erro || 'Falha ao consultar comanda.');
         estado.totalComanda = Number(dados.total || 0);
@@ -403,7 +403,7 @@ async function pedirConta() {
     if (!confirm('Deseja chamar o caixa para fechar sua conta?')) return;
     const botao = document.getElementById('btnPedirConta'); botao.disabled = true;
     try {
-        const resposta = await fetch('api/pedir_conta.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: '{}' });
+        const resposta = await fetch('api/pedir_conta.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mesa: TB_MESA }) });
         const dados = await resposta.json();
         if (!resposta.ok || !dados.sucesso) throw new Error(dados.erro || 'Não foi possível solicitar o fechamento.');
         estado.statusMesa = 'fechamento';

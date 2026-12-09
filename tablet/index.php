@@ -1,11 +1,14 @@
 <?php
 // tablet/index.php — Cardápio digital da mesa (Home)
 require_once __DIR__ . '/../config/db.php';
-require_once __DIR__ . '/../includes/tablet_device.php';
-$mesa = tabletMesaVinculada($pdo);
+require_once __DIR__ . '/../includes/tablet_mesa.php';
+$mesaParametro = $_GET['mesa'] ?? null;
+$mesa = tabletBuscarMesa($pdo, $mesaParametro);
+$mesaInvalida = array_key_exists('mesa', $_GET) && $mesa === null;
 $statusMesa = $mesa['status'] ?? null;
+$mesasAtivas = $pdo->query('SELECT numero FROM mesas WHERE ativa=1 ORDER BY numero')->fetchAll(PDO::FETCH_COLUMN);
 
-$produtos = $pdo->query("
+$produtos = $mesa ? $pdo->query("
     SELECT p.id, p.id_categoria, p.nome, p.descricao, p.preco, p.imagem_url,
            COALESCE(v.vendidos, 0) AS vendidos
     FROM produtos p
@@ -14,14 +17,14 @@ $produtos = $pdo->query("
            ON v.id_produto = p.id
     WHERE p.ativo = 1
     ORDER BY c.ordem ASC, p.nome ASC
-")->fetchAll();
+")->fetchAll() : [];
 
-$categorias = $pdo->query("
+$categorias = $mesa ? $pdo->query("
     SELECT c.id, c.nome
     FROM categorias c
     WHERE EXISTS (SELECT 1 FROM produtos p WHERE p.id_categoria = c.id AND p.ativo = 1)
     ORDER BY c.ordem ASC, c.nome ASC
-")->fetchAll();
+")->fetchAll() : [];
 
 $temFoto = fn(?string $url): bool => $url && preg_match('#^https?://#i', $url) && stripos($url, 'placehold.co') === false;
 
@@ -61,12 +64,34 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
 
 <body class="tablet">
     <?php if (!$mesa): ?>
-    <main class="container min-vh-100 d-flex align-items-center justify-content-center py-4"><section class="card shadow border-0 text-center" style="max-width:520px"><div class="card-body p-5"><div class="display-4 text-primary mb-3"><i class="bi bi-table"></i></div><h1 class="h3">Aparelho aguardando configuração da equipe</h1><p class="text-secondary">Um funcionário autorizado precisa vincular este tablet a uma mesa antes de iniciar os pedidos.</p><button class="btn btn-primary btn-lg mt-2" data-bs-toggle="modal" data-bs-target="#modalConfigurarMesa"><i class="bi bi-person-lock me-2"></i>Configurar aparelho</button></div></section></main>
+    <main class="container min-vh-100 d-flex align-items-center justify-content-center py-4">
+        <section class="card shadow border-0 text-center" style="max-width:520px;width:100%">
+            <div class="card-body p-4 p-md-5">
+                <div class="display-4 text-primary mb-3"><i class="bi bi-table"></i></div>
+                <h1 class="h3">Selecione sua mesa</h1>
+                <p class="text-secondary">Escolha o número da mesa para abrir o cardápio digital.</p>
+                <?php if ($mesaInvalida): ?><div class="alert alert-danger" role="alert">Mesa inexistente ou inativa. Selecione uma mesa válida.</div><?php endif; ?>
+                <?php if (!$mesasAtivas): ?><div class="alert alert-warning" role="alert">Não há mesas ativas cadastradas.</div>
+                <?php else: ?>
+                <form method="get" action="index.php" class="text-start">
+                    <label class="form-label" for="mesaInicial">Número da mesa</label>
+                    <select class="form-select form-select-lg" name="mesa" id="mesaInicial" required>
+                        <option value="">Selecione...</option>
+                        <?php foreach ($mesasAtivas as $numeroMesa): ?>
+                            <option value="<?= htmlspecialchars((string)$numeroMesa, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)$numeroMesa, ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button class="btn btn-primary btn-lg w-100 mt-3" type="submit">Abrir cardápio</button>
+                </form>
+                <?php endif; ?>
+            </div>
+        </section>
+    </main>
     <?php else: ?>
     <div class="tb-app">
         <!-- Menu lateral: categorias -->
         <aside class="tb-sidebar">
-            <div class="tb-marca" id="gatilhoConfiguracaoMesa" title="">
+            <div class="tb-marca">
                 <div class="tb-marca-icone"><i class="bi bi-fire"></i></div>
                 <div>
                     <div class="tb-marca-nome">Cardápio Digital</div>
@@ -85,14 +110,13 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
                     <h1 class="tb-titulo mb-0" id="tituloSecao">Destaques da Casa</h1>
                     <p class="tb-subtitulo mb-0" id="subtituloSecao">Os pratos mais pedidos pelos nossos clientes</p>
                 </div>
-                <?php if ($mesa): ?>
+                <div class="d-flex flex-wrap align-items-center gap-2">
                     <div class="tb-mesa"><i class="bi bi-geo-alt-fill"></i> Você está na Mesa <?= htmlspecialchars((string)$mesa['numero'], ENT_QUOTES, 'UTF-8') ?></div>
-                <?php endif; ?>
-                <?php if ($mesa): ?>
+                    <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#modalTrocarMesa">Trocar mesa</button>
                     <button type="button" class="btn btn-dark" id="btnComanda" data-bs-toggle="offcanvas" data-bs-target="#painelComanda">
                         <i class="bi bi-receipt me-1"></i> Minha Comanda <strong id="comandaTotalTopo">R$ 0,00</strong>
                     </button>
-                <?php endif; ?>
+                </div>
             </header>
 
             <section class="carousel slide tb-destaques d-none" id="carrosselDestaques" aria-label="Destaques da Casa">
@@ -203,16 +227,19 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
     </div>
     <?php endif; ?>
 
-    <div class="modal fade" id="modalConfigurarMesa" tabindex="-1" aria-labelledby="modalConfigurarMesaTitulo" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered"><form class="modal-content" id="formLoginTablet">
-            <div class="modal-header"><h2 class="modal-title fs-5" id="modalConfigurarMesaTitulo">Configuração da equipe</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-            <div class="modal-body"><p class="text-secondary">Entre com uma conta de gerente ou atendente para vincular a mesa deste aparelho.</p>
-                <div id="etapaCredenciais"><label class="form-label" for="tabletLogin">Login</label><input class="form-control mb-3" id="tabletLogin" name="login" maxlength="60" autocomplete="username" required><label class="form-label" for="tabletSenha">Senha</label><input class="form-control" id="tabletSenha" name="senha" type="password" autocomplete="current-password" required></div>
-                <div id="etapaMesa" class="d-none"><label class="form-label" for="tabletMesaSelect">Mesa deste aparelho</label><select class="form-select form-select-lg" id="tabletMesaSelect" required></select><button type="button" class="btn btn-outline-danger mt-3 <?= $mesa ? '' : 'd-none' ?>" id="btnDesvincularTablet">Desvincular Mesa / Resetar Tablet</button></div>
-                <div class="alert alert-danger mt-3 d-none mb-0" role="alert" id="erroConfigTablet"></div>
-            </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary" id="btnLoginTablet">Validar funcionário</button><button type="button" class="btn btn-primary d-none" id="btnSalvarMesaTablet">Vincular esta mesa</button></div>
+    <?php if ($mesa): ?>
+    <div class="modal fade" id="modalTrocarMesa" tabindex="-1" aria-labelledby="modalTrocarMesaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="get" action="index.php">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="modalTrocarMesaTitulo">Trocar mesa</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+            <div class="modal-body"><label class="form-label" for="mesaTroca">Número da mesa</label><select class="form-select" name="mesa" id="mesaTroca" required>
+                <?php foreach ($mesasAtivas as $numeroMesa): ?>
+                    <option value="<?= htmlspecialchars((string)$numeroMesa, ENT_QUOTES, 'UTF-8') ?>" <?= (string)$numeroMesa === (string)$mesa['numero'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$numeroMesa, ENT_QUOTES, 'UTF-8') ?></option>
+                <?php endforeach; ?>
+            </select></div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" type="submit">Abrir mesa</button></div>
         </form></div>
     </div>
+    <?php endif; ?>
 
     <script>
         const TB_MESA = <?= json_encode($mesa ? (string)$mesa['numero'] : null, $jsonFlags) ?>;
@@ -220,14 +247,9 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
         const TB_CATEGORIAS = <?= json_encode($categorias, $jsonFlags) ?>;
         const TB_PRODUTOS = <?= json_encode($produtos, $jsonFlags) ?>;
         const TB_DESTAQUES = <?= json_encode($destaques) ?>;
-        try {
-            if (TB_MESA) localStorage.setItem('tablet_mesa_configurada', TB_MESA);
-            else localStorage.removeItem('tablet_mesa_configurada');
-        } catch (_) { /* Cookie HttpOnly e sessão continuam sendo as fontes do vínculo. */ }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <?php if ($mesa): ?><script src="../assets/js/tablet.js"></script><?php endif; ?>
-    <script src="../assets/js/tablet_config.js"></script>
 </body>
 
 </html>
