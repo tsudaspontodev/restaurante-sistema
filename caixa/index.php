@@ -56,6 +56,7 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
                     <?php endif; ?>
                 </ul>
                 <div class="d-flex gap-2 align-items-center">
+                    <a href="../cozinha/index.php" target="_blank" rel="noopener" class="btn btn-outline-warning btn-sm"><i class="bi bi-fire me-1"></i>Tela da Cozinha</a>
                     <?php if (in_array($_SESSION['usuario_funcao'], ['gerente', 'atendente'], true)): ?><button class="btn btn-warning btn-sm fw-semibold" type="button" onclick="abrirNovoDelivery()"><i class="bi bi-bicycle me-1"></i>+ Novo Pedido Delivery</button><?php endif; ?>
                     <a href="../totem/index.php" target="_blank" class="btn btn-outline-light btn-sm">Abrir Totem</a>
                     <span class="text-white small"><?= htmlspecialchars($_SESSION['usuario_nome'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars(ucfirst($_SESSION['usuario_funcao']), ENT_QUOTES, 'UTF-8') ?></span><a href="../logout.php" class="btn btn-outline-danger btn-sm">Sair</a>
