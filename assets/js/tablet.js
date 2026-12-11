@@ -417,6 +417,51 @@ async function pedirConta() {
 document.getElementById('btnEnviarPedido')?.addEventListener('click', enviarPedido);
 document.getElementById('btnPedirConta')?.addEventListener('click', pedirConta);
 
+// A tela de seleção só é aberta depois da autenticação no servidor.
+const modalTrocaMesa = document.getElementById('modalLoginTrocaMesa');
+const formAutenticarTrocaMesa = document.getElementById('formAutenticarTrocaMesa');
+let tentativaAutenticacaoTrocaMesa = 0;
+if (modalTrocaMesa && formAutenticarTrocaMesa) {
+    formAutenticarTrocaMesa.addEventListener('submit', async evento => {
+        evento.preventDefault();
+        const tentativa = ++tentativaAutenticacaoTrocaMesa;
+        const botao = document.getElementById('btnAutenticarTrocaMesa');
+        const erro = document.getElementById('erroAutenticacaoTrocaMesa');
+        erro.textContent = '';
+        erro.classList.add('d-none');
+        botao.disabled = true;
+        try {
+            const resposta = await fetch('api/validar_troca_mesa.php', {
+                method: 'POST',
+                body: new FormData(formAutenticarTrocaMesa),
+                headers: { Accept: 'application/json' },
+            });
+            const dados = await resposta.json();
+            if (tentativa !== tentativaAutenticacaoTrocaMesa || !modalTrocaMesa.classList.contains('show')) return;
+            if (!resposta.ok || !dados.sucesso) throw new Error(dados.mensagem || 'Usuário ou senha inválidos.');
+            formAutenticarTrocaMesa.reset();
+            bootstrap.Modal.getOrCreateInstance(modalTrocaMesa).hide();
+            const mesaAtual = TB_MESA ? `?mesa=${encodeURIComponent(TB_MESA)}` : '';
+            window.location.assign(`trocar_mesa.php${mesaAtual}`);
+        } catch (falha) {
+            if (tentativa !== tentativaAutenticacaoTrocaMesa || !modalTrocaMesa.classList.contains('show')) return;
+            erro.textContent = falha.message || 'Não foi possível validar as credenciais. Tente novamente.';
+            erro.classList.remove('d-none');
+        } finally {
+            botao.disabled = false;
+        }
+    });
+
+    modalTrocaMesa.addEventListener('hidden.bs.modal', () => {
+        tentativaAutenticacaoTrocaMesa++;
+        formAutenticarTrocaMesa.reset();
+        const erro = document.getElementById('erroAutenticacaoTrocaMesa');
+        erro.textContent = '';
+        erro.classList.add('d-none');
+        document.getElementById('btnAutenticarTrocaMesa').disabled = false;
+    });
+}
+
 document.getElementById('painelItens').addEventListener('click', e => {
     const btn = e.target.closest('button[data-delta]');
     if (btn) alterarQuantidade(Number(btn.dataset.indice), Number(btn.dataset.delta));

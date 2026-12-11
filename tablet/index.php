@@ -2,11 +2,11 @@
 // tablet/index.php — Cardápio digital da mesa (Home)
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/tablet_mesa.php';
-$mesaParametro = $_GET['mesa'] ?? null;
+$mesasAtivas = $pdo->query('SELECT numero FROM mesas WHERE ativa=1 ORDER BY numero')->fetchAll(PDO::FETCH_COLUMN);
+$mesaParametro = $_GET['mesa'] ?? ($mesasAtivas[0] ?? null);
 $mesa = tabletBuscarMesa($pdo, $mesaParametro);
 $mesaInvalida = array_key_exists('mesa', $_GET) && $mesa === null;
 $statusMesa = $mesa['status'] ?? null;
-$mesasAtivas = $pdo->query('SELECT numero FROM mesas WHERE ativa=1 ORDER BY numero')->fetchAll(PDO::FETCH_COLUMN);
 
 $produtos = $mesa ? $pdo->query("
     SELECT p.id, p.id_categoria, p.nome, p.descricao, p.preco, p.imagem_url,
@@ -68,22 +68,9 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
         <section class="card shadow border-0 text-center" style="max-width:520px;width:100%">
             <div class="card-body p-4 p-md-5">
                 <div class="display-4 text-primary mb-3"><i class="bi bi-table"></i></div>
-                <h1 class="h3">Selecione sua mesa</h1>
-                <p class="text-secondary">Escolha o número da mesa para abrir o cardápio digital.</p>
-                <?php if ($mesaInvalida): ?><div class="alert alert-danger" role="alert">Mesa inexistente ou inativa. Selecione uma mesa válida.</div><?php endif; ?>
-                <?php if (!$mesasAtivas): ?><div class="alert alert-warning" role="alert">Não há mesas ativas cadastradas.</div>
-                <?php else: ?>
-                <form method="get" action="index.php" class="text-start">
-                    <label class="form-label" for="mesaInicial">Número da mesa</label>
-                    <select class="form-select form-select-lg" name="mesa" id="mesaInicial" required>
-                        <option value="">Selecione...</option>
-                        <?php foreach ($mesasAtivas as $numeroMesa): ?>
-                            <option value="<?= htmlspecialchars((string)$numeroMesa, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)$numeroMesa, ENT_QUOTES, 'UTF-8') ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <button class="btn btn-primary btn-lg w-100 mt-3" type="submit">Abrir cardápio</button>
-                </form>
-                <?php endif; ?>
+                <h1 class="h3">Cardápio indisponível</h1>
+                <?php if ($mesaInvalida): ?><div class="alert alert-danger" role="alert">Mesa inexistente ou inativa. Confira o endereço do tablet.</div>
+                <?php else: ?><div class="alert alert-warning" role="alert">Não há mesas ativas cadastradas. Cadastre uma mesa para abrir o cardápio.</div><?php endif; ?>
             </div>
         </section>
     </main>
@@ -112,7 +99,7 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <div class="tb-mesa"><i class="bi bi-geo-alt-fill"></i> Você está na Mesa <?= htmlspecialchars((string)$mesa['numero'], ENT_QUOTES, 'UTF-8') ?></div>
-                    <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#modalTrocarMesa">Trocar mesa</button>
+                    <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#modalLoginTrocaMesa">Trocar mesa</button>
                     <button type="button" class="btn btn-dark" id="btnComanda" data-bs-toggle="offcanvas" data-bs-target="#painelComanda">
                         <i class="bi bi-receipt me-1"></i> Minha Comanda <strong id="comandaTotalTopo">R$ 0,00</strong>
                     </button>
@@ -228,16 +215,19 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
     <?php endif; ?>
 
     <?php if ($mesa): ?>
-    <div class="modal fade" id="modalTrocarMesa" tabindex="-1" aria-labelledby="modalTrocarMesaTitulo" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered"><form class="modal-content" method="get" action="index.php">
-            <div class="modal-header"><h2 class="modal-title fs-5" id="modalTrocarMesaTitulo">Trocar mesa</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
-            <div class="modal-body"><label class="form-label" for="mesaTroca">Número da mesa</label><select class="form-select" name="mesa" id="mesaTroca" required>
-                <?php foreach ($mesasAtivas as $numeroMesa): ?>
-                    <option value="<?= htmlspecialchars((string)$numeroMesa, ENT_QUOTES, 'UTF-8') ?>" <?= (string)$numeroMesa === (string)$mesa['numero'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$numeroMesa, ENT_QUOTES, 'UTF-8') ?></option>
-                <?php endforeach; ?>
-            </select></div>
-            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" type="submit">Abrir mesa</button></div>
-        </form></div>
+    <div class="modal fade" id="modalLoginTrocaMesa" tabindex="-1" aria-labelledby="modalLoginTrocaMesaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title fs-5" id="modalLoginTrocaMesaTitulo">Autorização para trocar mesa</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+            <form id="formAutenticarTrocaMesa">
+            <div class="modal-body">
+                <p class="text-secondary">Informe suas credenciais de colaborador para continuar.</p>
+                <div class="alert alert-danger d-none" id="erroAutenticacaoTrocaMesa" role="alert"></div>
+                <label class="form-label" for="usuarioTrocaMesa">Usuário</label><input class="form-control mb-3" id="usuarioTrocaMesa" name="usuario" maxlength="60" autocomplete="username" required>
+                <label class="form-label" for="senhaTrocaMesa">Senha</label><input class="form-control" type="password" id="senhaTrocaMesa" name="senha" autocomplete="current-password" required>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary" id="btnAutenticarTrocaMesa" type="submit">Validar acesso</button></div>
+            </form>
+        </div></div>
     </div>
     <?php endif; ?>
 

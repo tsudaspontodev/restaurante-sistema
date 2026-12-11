@@ -228,12 +228,13 @@ async function carregarDadosMesa(idMesa) {
         if (requisicao !== requisicaoMesaAtiva || mesaAtualId !== idMesa) return;
 
         const numFormatado = String(data.mesa.numero).padStart(2, '0');
+        const linkTablet = `../tablet/index.php?mesa=${encodeURIComponent(data.mesa.numero)}`;
         titulo.innerHTML = `<i class="bi bi-table me-2"></i>Mesa ${numFormatado} — Status: ${escapeHtml(data.mesa.status.toUpperCase())}`;
 
         // Formulário disponível para mesa livre, ocupada ou em fechamento.
         if (data.mesa.status === 'livre') {
             corpo.innerHTML = `${formularioLancamento()}<div class="text-center py-4 text-muted"><i class="bi bi-check-circle text-success" style="font-size: 3rem;"></i><h5 class="mt-3">Esta mesa está livre.</h5><p class="mb-0">O primeiro lançamento abrirá a mesa automaticamente.</p></div>`;
-            rodape.innerHTML = `<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button><a class="btn btn-outline-warning" href="../cardapio_tablet.php" target="_blank" rel="noopener"><i class="bi bi-table me-1"></i>Abrir Tablet deste aparelho</a>`;
+            rodape.innerHTML = `<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button><a class="btn btn-outline-warning" href="${linkTablet}" target="_blank" rel="noopener"><i class="bi bi-table me-1"></i>Abrir Tablet Mesa</a>`;
             return;
         }
 
@@ -253,7 +254,7 @@ async function carregarDadosMesa(idMesa) {
                 <div><div class="small text-muted">Total da Conta</div><strong class="fs-4">R$ ${data.total_formatado}</strong></div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
                 <button type="button" class="btn btn-outline-secondary" onclick="carregarDadosMesa(${idMesa})" aria-label="Atualizar lançamentos"><i class="bi bi-arrow-clockwise"></i></button>
-                <a class="btn btn-outline-warning" href="../cardapio_tablet.php" target="_blank" rel="noopener"><i class="bi bi-table me-1"></i>Abrir Tablet deste aparelho</a>
+                <a class="btn btn-outline-warning" href="${linkTablet}" target="_blank" rel="noopener"><i class="bi bi-table me-1"></i>Abrir Tablet Mesa</a>
                 ${USUARIO_FUNCAO === 'atendente' ? '' : `<select id="selectPagamento" class="form-select form-select-sm" style="width: auto;">
                     <option value="Dinheiro">Dinheiro</option>
                     <option value="Cartão Crédito">Cartão Crédito</option>

@@ -85,6 +85,7 @@ try {
     $stmt = $pdo->prepare('SELECT id, numero, status FROM mesas WHERE id = ? AND ativa=1');
     $stmt->execute([$idMesa]); $mesa = $stmt->fetch();
     if (!$mesa) throw new RuntimeException('Mesa não encontrada.');
+    $mesa['numero'] = (int)$mesa['numero'];
     $stmt = $pdo->prepare("SELECT id FROM pedidos WHERE id_mesa = ? AND status_conta = 'aberta' ORDER BY id DESC LIMIT 1");
     $stmt->execute([$idMesa]); $pedidoId = $stmt->fetchColumn();
     $itens = [];
