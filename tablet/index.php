@@ -43,7 +43,7 @@ unset($cat);
 
 // Destaques da casa: mais vendidos (com foto primeiro)
 $destaques = $produtos;
-usort($destaques, fn($a, $b) => [$temFoto($b['imagem_url']), $b['vendidos']] <=> [$temFoto($a['imagem_url']), $a['vendidos']]);
+usort($destaques, fn($a, $b) => [$temFoto($b['imagem_url']), $b['vendidos']] <=> [$temFoto($a['imagem_senai123url']), $a['vendidos']]);
 $destaques = array_column(array_slice($destaques, 0, 8), 'id');
 
 $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
